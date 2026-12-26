@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrimalFlow</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  body{background:#181c17;color:#e6e1d3;font-family:Karla,system-ui,sans-serif}
+  .serif{font-family:Fraunces,Georgia,serif;font-weight:300}
+  .panel{border-top:1px solid #353c31;padding:2rem 0}
+  .btn{border:1px solid #56604e;border-radius:999px;padding:.6rem 1.1rem}
+  .btn:hover{background:#2a3026}
+  .main{background:#8a9a73;color:#181c17;border-color:#8a9a73;font-weight:600}
+  .main:hover{background:#9dad86}
+  .sos{background:#8c5a43;border-color:#8c5a43;color:#fff;font-weight:600;width:100%;padding:1rem}
+  .sos:hover{background:#9c6a52}
+  input{background:#222720;border:1px solid #454d3f;border-radius:.5rem;padding:.6rem;color:inherit;width:100%}
+  :focus-visible{outline:2px solid #c2b28a;outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="max-w-md mx-auto px-5 pb-12">
+  <header class="text-center py-10">
+    <h1 class="serif text-xl">PrimalFlow</h1>
+    <div id="days" class="serif text-[8rem] leading-none mt-6">0</div>
+    <p id="since" class="text-stone-400"></p>
+    <div class="mt-5 flex gap-3 justify-center items-center text-sm">
+      <label for="start">Inizio</label>
+      <input id="start" type="date" class="!w-auto">
+      <button id="reset" class="btn">Ricomincia</button>
+    </div>
+    <p id="msg" role="status" class="mt-3 text-sm text-stone-300"></p>
+  </header>
+
+  <button id="sos" class="btn sos">SOS: ho bisogno di una pausa</button>
+
+  <section class="panel mt-8">
+    <label for="energy" class="serif text-2xl block">Energia di oggi: <span id="ev">5</span>/10</label>
+    <input id="energy" type="range" min="1" max="10" value="5" class="!p-0 my-4 accent-[#8a9a73]">
+    <button id="saveEnergy" class="btn main">Registra energia</button>
+  </section>
+
+  <section class="panel">
+    <h2 class="serif text-2xl mb-4">Cosa ha acceso l’impulso?</h2>
+    <div id="triggers" class="flex flex-wrap gap-2"></div>
+    <ul id="log" class="mt-5 text-sm text-stone-400 space-y-1"></ul>
+  </section>
+
+  <section class="panel">
+    <h2 class="serif text-2xl mb-2">Biofeedback</h2>
+    <p id="insight" class="text-sm text-stone-400 mb-3"></p>
+    <div class="h-64"><canvas id="chart" aria-label="Energia e streak nel tempo"></canvas></div>
+  </section>
+  <p class="text-xs text-stone-500 text-center">I tuoi dati restano in questo browser.</p>
+</main>
+
+<div id="modal" class="hidden fixed inset-0 bg-black/80 p-5 overflow-auto" role="dialog" aria-modal="true" aria-labelledby="pt">
+  <div class="max-w-sm mx-auto my-8 rounded-2xl bg-[#222720] p-6 text-center">
+    <h2 id="pt" class="serif text-3xl"></h2>
+    <p id="pa" class="mt-3"></p>
+    <div id="timerBox">
+      <div id="time" class="serif text-6xl mt-6"></div>
+      <p id="phase" class="h-6 mt-2 text-[#c2b28a]" aria-live="polite"></p>
+      <div class="h-2 bg-black/40 rounded mt-4"><div id="bar" class="h-2 rounded bg-[#8a9a73]"></div></div>
+    </div>
+    <div id="reasons" class="space-y-2 mt-4">
+      <input aria-label="Motivo 1" placeholder="Primo motivo">
+      <input aria-label="Motivo 2" placeholder="Secondo motivo">
+      <input aria-label="Motivo 3" placeholder="Terzo motivo">
+      <button id="saveReasons" class="btn main">Salva i motivi</button>
+    </div>
+    <div class="flex gap-3 justify-center mt-6">
+      <button id="other" class="btn">Altro protocollo</button>
+      <button id="close" class="btn">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'primalflow-v1';
+const pad = n => String(n).padStart(2, '0');
+const iso = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const utc = s => Date.UTC(...s.split('-').map((v, i) => i === 1 ? v - 1 : +v));
+const fmt = s => s.split('-').reverse().join('/');
+
+let state = { start: iso(), energy: [], triggers: [], reasons: [] };
+let canSave = true;
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw) state = { ...state, ...JSON.parse(raw) };
+} catch (e) { canSave = false; }
+
+function save() {
+  try {
+    if (!canSave) throw 0;
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch (e) {
+    $('msg').textContent = 'Il salvataggio non è disponibile: i dati andranno persi alla chiusura.';
+  }
+}
+const streak = () => Math.max(0, Math.round((utc(iso()) - utc(state.start)) / 864e5));
+
+let chart;
+function render() {
+  $('days').textContent = streak();
+  $('since').textContent = (streak() === 1 ? 'giorno' : 'giorni') + ' di streak';
+  $('start').value = state.start;
+  $('start').max = iso();
+  $('log').replaceChildren(...state.triggers.slice(-5).reverse().map(t => {
+    const li = document.createElement('li');
+    li.textContent = `${fmt(t.date)}: ${t.name}`;
+    return li;
+  }));
+  const e = state.energy;
+  $('insight').textContent = e.length
+    ? `Energia media: ${(e.reduce((a, x) => a + x.level, 0) / e.length).toFixed(1)}/10`
+    : 'Registra l’energia per vedere il primo punto.';
+  if (!window.Chart) { $('insight').textContent += ' (Grafico non disponibile offline.)'; return; }
+  chart?.destroy();
+  const line = (label, key, color, axis) => ({ label, data: e.map(x => x[key]), borderColor: color, backgroundColor: color, yAxisID: axis, tension: .3 });
+  chart = new Chart($('chart'), {
+    type: 'line',
+    data: { labels: e.map(x => fmt(x.date).slice(0, 5)), datasets: [line('Energia', 'level', '#8a9a73', 'y'), line('Giorni', 'streak', '#c28c6a', 'y1')] },
+    options: {
+      maintainAspectRatio: false, color: '#e6e1d3',
+      scales: {
+        x: { ticks: { color: '#a8a29e' } },
+        y: { min: 1, max: 10, ticks: { color: '#8a9a73' } },
+        y1: { position: 'right', beginAtZero: true, grid: { display: false }, ticks: { color: '#c28c6a', precision: 0 } }
+      }
+    }
+  });
+}
+
+$('start').onchange = e => {
+  if (!e.target.value || e.target.value > iso()) return render();
+  state.start = e.target.value; save(); render();
+};
+let armed;
+$('reset').onclick = () => {
+  if (!armed) {
+    $('reset').textContent = 'Confermi?';
+    armed = setTimeout(() => { armed = null; $('reset').textContent = 'Ricomincia'; }, 4000);
+    return;
+  }
+  clearTimeout(armed); armed = null;
+  $('reset').textContent = 'Ricomincia';
+  state.start = iso(); $('msg').textContent = 'Si riparte con calma. I tuoi log restano.';
+  save(); render();
+};
+$('energy').oninput = e => $('ev').textContent = e.target.value;
+$('saveEnergy').onclick = () => {
+  // un solo valore al giorno: il nuovo sostituisce il precedente
+  state.energy = state.energy.filter(x => x.date !== iso());
+  state.energy.push({ date: iso(), level: +$('energy').value, streak: streak() });
+  $('msg').textContent = 'Energia registrata.';
+  save(); render();
+};
+['Stress', 'Noia', 'Solitudine', 'Stanchezza', 'Social', 'Notte'].forEach(name => {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.textContent = name;
+  b.onclick = () => { state.triggers.push({ date: iso(), name }); save(); render(); };
+  $('triggers').append(b);
+});
+
+const protocols = [
+  { title: 'Protocollo fisico', text: 'Esegui 20 squat profondi, al tuo ritmo. Fermati se senti dolore.', secs: 60 },
+  { title: 'Respirazione', text: 'Box breathing: inspira, trattieni, espira, trattieni. 4 secondi ciascuno.', secs: 180, box: true },
+  { title: 'Protocollo mentale', text: 'Scrivi 3 motivi per cui vuoi restare forte.' }
+];
+let timer, current = -1;
+function openProtocol() {
+  clearInterval(timer);
+  let i;
+  do { i = Math.floor(Math.random() * 3); } while (i === current);
+  current = i;
+  const p = protocols[i];
+  $('pt').textContent = p.title;
+  $('pa').textContent = p.text;
+  $('timerBox').classList.toggle('hidden', !p.secs);
+  $('reasons').classList.toggle('hidden', !!p.secs);
+  $('modal').classList.remove('hidden');
+  $('close').focus();
+  if (!p.secs) return;
+  const t0 = Date.now();
+  const tick = () => {
+    const done = Math.min(p.secs, Math.floor((Date.now() - t0) / 1000));
+    const left = p.secs - done;
+    $('time').textContent = `${Math.floor(left / 60)}:${pad(left % 60)}`;
+    $('bar').style.width = done / p.secs * 100 + '%';
+    $('phase').textContent = !left ? 'Fatto. Ottimo lavoro.' : p.box ? ['Inspira', 'Trattieni', 'Espira', 'Trattieni'][Math.floor(done / 4) % 4] : '';
+    if (!left) clearInterval(timer);
+  };
+  tick();
+  timer = setInterval(tick, 250);
+}
+const close = () => { clearInterval(timer); $('modal').classList.add('hidden'); $('sos').focus(); };
+$('sos').onclick = openProtocol;
+$('other').onclick = openProtocol;
+$('close').onclick = close;
+addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+$('saveReasons').onclick = () => {
+  const inputs = [...$('reasons').querySelectorAll('input')];
+  const list = inputs.map(x => x.value.trim()).filter(Boolean);
+  if (!list.length) return inputs[0].focus();
+  state.reasons.push({ date: iso(), list });
+  inputs.forEach(x => x.value = '');
+  save(); close(); $('msg').textContent = 'Motivi salvati.';
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+render();
+</script>
+</body>
+</html>
