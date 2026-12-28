@@ -43,6 +43,27 @@
 
   <button id="sos" class="btn sos">SOS: ho bisogno di una pausa</button>
 
+  <div id="alert" role="alert" class="hidden mt-4 rounded-xl border border-[#c28c6a] bg-[#2b1f19] p-4">
+    <p class="font-semibold">Attenzione: il tuo livello di stimolazione è alto.</p>
+    <p class="mt-1 text-sm">Esci all’aperto o fai una doccia fresca. Cambia stanza adesso e lascia il telefono.</p>
+  </div>
+
+  <section class="panel mt-8">
+    <h2 class="serif text-2xl mb-4">Livello di tentazione</h2>
+    <div id="temptation" class="grid grid-cols-5 gap-2"></div>
+    <p id="tlast" class="text-sm text-stone-400 mt-3"></p>
+  </section>
+
+  <section class="panel">
+    <h2 class="serif text-2xl mb-4">Prossimo passo</h2>
+    <button id="done" class="btn main">Ho finito un compito</button>
+    <div id="next" class="hidden mt-4">
+      <p class="mb-3">Cosa farai ora per mantenere l’energia alta?</p>
+      <div id="options" class="flex flex-wrap gap-2"></div>
+    </div>
+    <p id="plan" role="status" class="text-sm text-stone-300 mt-3"></p>
+  </section>
+
   <section class="panel mt-8">
     <label for="energy" class="serif text-2xl block">Energia di oggi: <span id="ev">5</span>/10</label>
     <input id="energy" type="range" min="1" max="10" value="5" class="!p-0 my-4 accent-[#8a9a73]">
@@ -58,6 +79,10 @@
   <section class="panel">
     <h2 class="serif text-2xl mb-2">Biofeedback</h2>
     <p id="insight" class="text-sm text-stone-400 mb-3"></p>
+    <div class="surprise !mt-0 mb-4">
+      <h3 class="text-sm text-[#c2b28a]">Report di vulnerabilità</h3>
+      <p id="report" class="text-sm mt-2"></p>
+    </div>
     <div class="h-64"><canvas id="chart" aria-label="Energia e streak nel tempo"></canvas></div>
   </section>
   <p class="text-xs text-stone-500 text-center">I tuoi dati restano in questo browser.</p>
@@ -93,7 +118,7 @@ const iso = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad
 const utc = s => Date.UTC(...s.split('-').map((v, i) => i === 1 ? v - 1 : +v));
 const fmt = s => s.split('-').reverse().join('/');
 
-let state = { start: iso(), energy: [], triggers: [], reasons: [] };
+let state = { start: iso(), energy: [], triggers: [], reasons: [], temptation: [], steps: [] };
 let canSave = true;
 try {
   const raw = localStorage.getItem(KEY);
@@ -136,10 +161,64 @@ function showSurprise() {
   $('sa').textContent = source || '';
 }
 
+const DANGER_MS = 3 * 36e5; // l’allarme scade dopo 3 ore
+const inDanger = () => {
+  const t = state.temptation.slice(-2);
+  return t.length === 2 && t.every(x => x.level >= 4) && Date.now() - t[1].at < DANGER_MS;
+};
+function showAlert() {
+  const on = inDanger();
+  $('alert').classList.toggle('hidden', !on);
+  document.body.style.background = on ? '#0e0d0b' : '';
+  const last = state.temptation.at(-1);
+  $('tlast').textContent = last
+    ? `Ultimo valore: ${last.level}/5 (${fmt(last.date)})`
+    : '1 = tranquillo, 5 = molto alto';
+}
+
+function report() {
+  const from = utc(iso()) - 6 * 864e5;
+  const recent = x => utc(x.date) >= from && x.date <= iso();
+  const low = state.energy.filter(x => recent(x) && x.level <= 4);
+  if (low.length < 3) return `Servono almeno 3 giorni con energia bassa (4 o meno) negli ultimi 7. Ora: ${low.length}.`;
+  const counts = {};
+  low.forEach(day => new Set(state.triggers.filter(t => t.date === day.date).map(t => t.name))
+    .forEach(n => counts[n] = (counts[n] || 0) + 1));
+  const max = Math.max(0, ...Object.values(counts));
+  if (!max) return 'Nei giorni di bassa energia non hai registrato trigger.';
+  const names = Object.keys(counts).filter(n => counts[n] === max).join(', ');
+  return `Negli ultimi 7 giorni, nel ${Math.round(max / low.length * 100)}% dei giorni di bassa energia (${max} su ${low.length}) compare: ${names}. È una coincidenza da osservare, non una causa dimostrata.`;
+}
+
+[1, 2, 3, 4, 5].forEach(level => {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.textContent = level;
+  b.setAttribute('aria-label', `Tentazione ${level} su 5`);
+  b.onclick = () => { state.temptation.push({ date: iso(), at: Date.now(), level }); save(); showAlert(); };
+  $('temptation').append(b);
+});
+[['Meditazione', 'Siediti e segui il respiro per 5 minuti.'],
+ ['Allenamento', 'Metti le scarpe e inizia con 10 minuti.'],
+ ['Lettura', 'Apri il libro e leggi due pagine.'],
+ ['Riposo attivo', 'Fai una breve passeggiata senza telefono.']].forEach(([name, first]) => {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.textContent = name;
+  b.onclick = () => {
+    state.steps.push({ date: iso(), name });
+    $('next').classList.add('hidden');
+    $('plan').textContent = `${name}: ${first}`;
+    save();
+  };
+  $('options').append(b);
+});
+$('done').onclick = () => { $('next').classList.remove('hidden'); $('plan').textContent = ''; };
+
 let chart, shownDay;
 function render() {
   shownDay = iso();
   showSurprise();
+  showAlert();
+  $('report').textContent = report();
   $('days').textContent = streak();
   $('since').textContent = (streak() === 1 ? 'giorno' : 'giorni') + ' di streak';
   $('start').value = state.start;
@@ -247,7 +326,7 @@ $('saveReasons').onclick = () => {
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 render();
-setInterval(() => { if (iso() !== shownDay) render(); }, 30000);
+setInterval(() => { if (iso() !== shownDay) render(); else showAlert(); }, 30000);
 </script>
 </body>
 </html>
