@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrimalFlow</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  body{background:#181c17;color:#e6e1d3;font-family:Karla,system-ui,sans-serif;transition:background .6s}
+  .serif{font-family:Fraunces,Georgia,serif;font-weight:300}
+  .panel{border-top:1px solid #353c31;padding:2rem 0}
+  .btn{border:1px solid #56604e;border-radius:999px;padding:.6rem 1.1rem;transition:all .2s}
+  .btn:hover{background:#2a3026}
+  .main{background:#8a9a73;color:#181c17;border-color:#8a9a73;font-weight:600}
+  .main:hover{background:#9dad86}
+  .sos{background:#8c5a43;border-color:#8c5a43;color:#fff;font-weight:600;width:100%;padding:1rem}
+  .sos:hover{background:#9c6a52}
+  .sos.danger{animation:softPulse 2.4s infinite;background:#a0674c;box-shadow:0 0 0 1px #c28c6a}
+  @keyframes softPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.018)}}
+  input,select{background:#222720;border:1px solid #454d3f;border-radius:.5rem;padding:.6rem;color:inherit}
+  input{width:100%}
+  .surprise{border:1px solid #4a5142;border-radius:.9rem;background:#20251d;padding:1.1rem 1.25rem;margin-top:1.5rem}
+  :focus-visible{outline:2px solid #c2b28a;outline-offset:2px}
+  .recovery{animation:recover 4s ease forwards}
+  @keyframes recover{from{background:#0e0d0b}to{background:#181c17}}
+  .done-feedback{animation:fadeSoft 2.8s ease}
+  @keyframes fadeSoft{0%{opacity:0;transform:translateY(4px)}15%{opacity:1;transform:translateY(0)}85%{opacity:1}100%{opacity:0}}
+  #printArea{display:none}
+  @media print{
+    body>*{display:none!important}
+    #printArea{display:block!important;color:#000;background:#fff;padding:2rem;font-family:Georgia,serif}
+    #printArea h1{font-size:2rem}
+  }
+</style>
+</head>
+<body>
+<main class="max-w-md mx-auto px-5 pb-12">
+  <header class="text-center py-10">
+    <h1 class="serif text-xl">PrimalFlow</h1>
+    <div id="days" class="serif text-[8rem] leading-none mt-6">0</div>
+    <p id="since" class="text-stone-400"></p>
+    <div id="streakNote" class="hidden text-sm text-[#c2b28a] mt-2"></div>
+    <div id="resilience" class="hidden mt-3 text-sm text-stone-300 leading-relaxed"></div>
+    <div id="prevention" class="hidden mt-3 text-sm text-stone-300 leading-relaxed border border-[#4a5142] rounded-lg p-3 bg-[#20251d]"></div>
+    <aside class="surprise" aria-labelledby="sk">
+      <h2 id="sk" class="text-sm text-[#c2b28a]"></h2>
+      <p id="st" class="serif text-lg leading-relaxed mt-2"></p>
+      <p id="sa" class="text-xs text-stone-400 mt-2"></p>
+    </aside>
+    <div id="intentionReminder" class="hidden mt-4 text-sm text-[#c2b28a] leading-relaxed"></div>
+    <div class="mt-5 flex gap-3 justify-center items-center text-sm flex-wrap">
+      <label for="start">Inizio</label>
+      <input id="start" type="date" class="!w-auto">
+      <button id="reset" class="btn">Ricomincia</button>
+    </div>
+    <p id="msg" role="status" class="mt-3 text-sm text-stone-300"></p>
+  </header>
+
+  <button id="sos" class="btn sos">SOS: ho bisogno di una pausa</button>
+
+  <div id="alert" role="alert" class="hidden mt-4 rounded-xl border border-[#c28c6a] bg-[#2b1f19] p-4">
+    <p class="font-semibold">Attenzione: il tuo livello di stimolazione è alto.</p>
+    <p class="mt-1 text-sm">Esci all’aperto o fai una doccia fresca. Cambia stanza adesso e lascia il telefono.</p>
+  </div>
+
+  <section class="panel mt-8">
+    <h2 class="serif text-2xl mb-4">Livello di tentazione</h2>
+    <div id="temptation" class="grid grid-cols-5 gap-2"></div>
+    <p id="tlast" class="text-sm text-stone-400 mt-3"></p>
+  </section>
+
+  <section class="panel">
+    <h2 class="serif text-2xl mb-4">Prossimo passo</h2>
+    <button id="done" class="btn main">Ho chiuso un compito – cosa faccio nei prossimi 2 minuti?</button>
+    <div id="next" class="hidden mt-4">
+      <p class="mb-3">Scegli un micro-gesto (massimo 2 minuti):</p>
+      <div id="options" class="flex flex-wrap gap-2"></div>
+    </div>
+    <p id="plan" role="status" class="text-sm text-stone-300 mt-3"></p>
+    <button id="stepDone" class="btn hidden mt-2">Fatto</button>
+    <p id="doneFeedback" class="hidden text-sm text-[#8a9a73] mt-2"></p>
+  </section>
+
+  <section class="panel mt-8">
+    <label for="energy" class="serif text-2xl block">Energia di oggi: <span id="ev">5</span>/10</label>
+    <input id="energy" type="range" min="1" max="10" value="5" class="!p-0 my-4 accent-[#8a9a73] w-full">
+    <button id="saveEnergy" class="btn main">Registra energia</button>
+  </section>
+
+  <section class="panel">
+    <h2 class="serif text-2xl mb-4">Cosa ha acceso l’impulso?</h2>
+    <div id="triggers" class="flex flex-wrap gap-2"></div>
+    <ul id="log" class="mt-5 text-sm text-stone-400 space-y-1"></ul>
+  </section>
+
+  <section class="panel">
+    <h2 class="serif text-2xl mb-2">Biofeedback</h2>
+    <p id="insight" class="text-sm text-stone-400 mb-3"></p>
+    <div class="surprise !mt-0 mb-4">
+      <h3 class="text-sm text-[#c2b28a]">Report di vulnerabilità</h3>
+      <p id="report" class="text-sm mt-2"></p>
+    </div>
+    <div class="h-64"><canvas id="chart" aria-label="Energia, streak e picchi di tentazione"></canvas></div>
+  </section>
+
+  <section class="panel text-center">
+    <button id="exportBtn" class="btn">Esporta pattern</button>
+    <button id="exportJSON" class="btn ml-2">Scarica backup JSON</button>
+    <label class="btn ml-2 cursor-pointer">
+      Importa backup JSON
+      <input id="importJSON" type="file" accept=".json,application/json" class="hidden">
+    </label>
+    <p class="text-xs text-stone-500 mt-4">I tuoi dati restano in questo browser. Usa il backup per cambiarli di dispositivo.</p>
+  </section>
+</main>
+
+<div id="modal" class="hidden fixed inset-0 bg-black/80 p-5 overflow-auto" role="dialog" aria-modal="true" aria-labelledby="pt">
+  <div class="max-w-sm mx-auto my-8 rounded-2xl bg-[#222720] p-6 text-center">
+    <h2 id="pt" class="serif text-3xl"></h2>
+    <p id="pa" class="mt-3"></p>
+    <div id="timerBox">
+      <div id="time" class="serif text-6xl mt-6"></div>
+      <p id="phase" class="h-6 mt-2 text-[#c2b28a]" aria-live="polite"></p>
+      <div class="h-2 bg-black/40 rounded mt-4"><div id="bar" class="h-2 rounded bg-[#8a9a73]"></div></div>
+    </div>
+    <div id="reasons" class="space-y-2 mt-4">
+      <input aria-label="Motivo 1" placeholder="Primo motivo">
+      <input aria-label="Motivo 2" placeholder="Secondo motivo">
+      <input aria-label="Motivo 3" placeholder="Terzo motivo">
+      <button id="saveReasons" class="btn main">Salva i motivi</button>
+    </div>
+    <div id="intentionBox" class="hidden mt-5 text-left border-t border-[#353c31] pt-4">
+      <p class="text-sm text-[#c2b28a] mb-2">Prima di chiudere: cosa farai nei prossimi 30 minuti se l’impulso torna?</p>
+      <input id="intention" class="mt-1" placeholder="es. 10 respiri lenti in piedi">
+      <button id="saveIntention" class="btn main mt-2 w-full">Salva questo impegno</button>
+    </div>
+    <div class="flex gap-3 justify-center mt-6">
+      <button id="other" class="btn">Altro protocollo</button>
+      <button id="close" class="btn">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const STORAGE_KEY = 'primalflow-v3';
+const LEGACY_KEYS = ['primalflow-v2', 'primalflow-v1'];
+const SCHEMA_VERSION = 3;
+const MAX_CHART_POINTS = 90;
+const MAX_LOG_ITEMS = 8;
+
+const pad = n => String(n).padStart(2, '0');
+const iso = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const utc = s => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return NaN;
+  return Date.UTC(...s.split('-').map((v, i) => i === 1 ? +v - 1 : +v));
+};
+const fmt = s => (typeof s === 'string' && s.includes('-')) ? s.split('-').reverse().join('/') : '';
+
+function createDefaultState() {
+  return {
+    version: SCHEMA_VERSION,
+    start: iso(),
+    energy: [],
+    triggers: [],
+    reasons: [],
+    temptation: [],
+    steps: [],
+    intentions: [],
+    meta: { created: Date.now(), lastSave: Date.now() }
+  };
+}
+
+let state = createDefaultState();
+let canSave = true;
+let chart, shownDay, armed, timer, current = -1;
+
+/* ========== DATA LAYER (Phase 1 – unchanged) ========== */
+
+function migrate(raw) {
+  if (!raw || typeof raw !== 'object') return createDefaultState();
+  let s = { ...raw };
+  if (!s.version || s.version < 2) {
+    s.version = 2;
+    s.intentions = Array.isArray(s.intentions) ? s.intentions : [];
+  }
+  if (s.version < 3) {
+    s.version = 3;
+    s.meta = s.meta && typeof s.meta === 'object' ? s.meta : { created: Date.now(), lastSave: Date.now() };
+  }
+  s.version = SCHEMA_VERSION;
+  return s;
+}
+
+function sanityCheck(s) {
+  const def = createDefaultState();
+  const out = { ...def, ...s };
+  ['energy', 'triggers', 'reasons', 'temptation', 'steps', 'intentions'].forEach(k => {
+    if (!Array.isArray(out[k])) out[k] = [];
+  });
+  if (typeof out.start !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(out.start)) {
+    out.start = iso();
+  }
+  if (!out.meta || typeof out.meta !== 'object') out.meta = { created: Date.now(), lastSave: Date.now() };
+  if (typeof out.meta.created !== 'number') out.meta.created = Date.now();
+  if (typeof out.meta.lastSave !== 'number') out.meta.lastSave = Date.now();
+  out.energy = out.energy.filter(x => x && typeof x.date === 'string' && typeof x.level === 'number' && x.level >= 1 && x.level <= 10);
+  out.triggers = out.triggers.filter(x => x && typeof x.date === 'string' && typeof x.name === 'string');
+  out.temptation = out.temptation.filter(x => x && typeof x.date === 'string' && typeof x.level === 'number' && typeof x.at === 'number');
+  out.steps = out.steps.filter(x => x && typeof x.date === 'string' && typeof x.name === 'string');
+  out.intentions = out.intentions.filter(x => x && typeof x.date === 'string' && typeof x.text === 'string');
+  out.reasons = out.reasons.filter(x => x && typeof x.date === 'string' && Array.isArray(x.list));
+  out.version = SCHEMA_VERSION;
+  return out;
+}
+
+function loadState() {
+  try {
+    let raw = null;
+    let keyUsed = STORAGE_KEY;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+    if (!raw) {
+      for (const k of LEGACY_KEYS) {
+        try {
+          raw = localStorage.getItem(k);
+          if (raw) { keyUsed = k; break; }
+        } catch (e) {}
+      }
+    }
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state = sanityCheck(migrate(parsed));
+      if (keyUsed !== STORAGE_KEY) {
+        try { localStorage.removeItem(keyUsed); } catch (e) {}
+      }
+    } else {
+      state = createDefaultState();
+    }
+  } catch (e) {
+    console.warn('Load failed, using defaults', e);
+    state = createDefaultState();
+    $('msg').textContent = 'Impossibile leggere i dati salvati. Sessione avviata con dati vuoti. Puoi importare un backup.';
+  }
+}
+
+function save() {
+  try {
+    state.meta.lastSave = Date.now();
+    state.version = SCHEMA_VERSION;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    canSave = true;
+  } catch (e) {
+    canSave = false;
+    const msg = e.name === 'QuotaExceededError'
+      ? 'Spazio di archiviazione esaurito. Scarica subito il backup JSON.'
+      : 'Salvataggio non riuscito. I dati di questa sessione sono solo in memoria. Scarica il backup JSON.';
+    $('msg').textContent = msg;
+  }
+}
+
+/* ========== PREDICTIVE + CONTEXT LOGIC (Phase 3) ========== */
+
+function getRecentWindow(days = 14) {
+  const from = utc(iso()) - (days - 1) * 864e5;
+  return {
+    energy: state.energy.filter(x => utc(x.date) >= from),
+    triggers: state.triggers.filter(x => utc(x.date) >= from),
+    temptation: state.temptation.filter(x => utc(x.date) >= from)
+  };
+}
+
+function analyzePatterns() {
+  const win = getRecentWindow(14);
+  if (win.energy.length < 5 || win.triggers.length < 3) return null;
+
+  const avgEnergy = win.energy.reduce((a, x) => a + x.level, 0) / win.energy.length;
+  const counts = {};
+  win.triggers.forEach(t => {
+    counts[t.name] = counts[t.name] || { count: 0, energySum: 0, energyN: 0 };
+    counts[t.name].count++;
+  });
+
+  Object.keys(counts).forEach(name => {
+    const daysWithTrigger = new Set(win.triggers.filter(t => t.name === name).map(t => t.date));
+    daysWithTrigger.forEach(d => {
+      const e = win.energy.find(x => x.date === d);
+      if (e) {
+        counts[name].energySum += e.level;
+        counts[name].energyN++;
+      }
+    });
+  });
+
+  let critical = null;
+  let maxDiff = 0;
+  Object.entries(counts).forEach(([name, c]) => {
+    if (c.energyN < 2) return;
+    const avgWith = c.energySum / c.energyN;
+    const diff = avgEnergy - avgWith;
+    if (diff > 1.2 && diff > maxDiff) {
+      maxDiff = diff;
+      critical = name;
+    }
+  });
+
+  return critical;
+}
+
+function showPrevention() {
+  const el = $('prevention');
+  const trigger = analyzePatterns();
+  if (!trigger) {
+    el.classList.add('hidden');
+    return;
+  }
+  el.classList.remove('hidden');
+  el.textContent = `Nota: i tuoi dati mostrano che “${trigger}” è un momento critico per la tua energia. Preparati con un micro-gesto.`;
+}
+
+const quotesEmpowerment = [
+  ['Non discutere più su come debba essere un uomo buono: siilo.', 'Marco Aurelio, Pensieri'],
+  ['Rivendica il possesso di te stesso.', 'Seneca, Lettere a Lucilio'],
+  ['Ciò che ostacola l’azione può far avanzare l’azione.', 'Marco Aurelio, Pensieri'],
+  ['Nessuna cosa grande nasce all’improvviso.', 'Epitteto, Diatribe'],
+  ['Scegli un solo compito e dedicagli due minuti senza interruzioni.']
+];
+
+const quotesResilience = [
+  ['Non sono le cose a turbarci, ma i giudizi che diamo sulle cose.', 'Epitteto, Manuale'],
+  ['Alcune cose dipendono da noi, altre no.', 'Epitteto, Manuale'],
+  ['Nessun vento è favorevole per chi non sa verso quale porto andare.', 'Seneca, Lettere a Lucilio'],
+  ['Bevi un bicchiere d’acqua e nota come ti senti prima di fare altro.'],
+  ['Fai cinque respiri lenti, con l’espirazione un po’ più lunga dell’inspirazione.']
+];
+
+function getContextMood() {
+  const win = getRecentWindow(7);
+  if (win.energy.length < 3) return 'neutral';
+  const avgE = win.energy.reduce((a, x) => a + x.level, 0) / win.energy.length;
+  const highTemp = win.temptation.filter(t => t.level >= 4).length;
+  if (avgE >= 7 && highTemp <= 1) return 'high';
+  if (avgE <= 4.5 || highTemp >= 3) return 'low';
+  return 'neutral';
+}
+
+function showSurprise() {
+  const mood = getContextMood();
+  const pool = mood === 'high' ? quotesEmpowerment : mood === 'low' ? quotesResilience : [
+    ...quotesEmpowerment, ...quotesResilience
+  ];
+  const dayIndex = Math.floor(utc(iso()) / 864e5);
+  const [text, source] = pool[(isNaN(dayIndex) ? 0 : dayIndex) % pool.length];
+  $('sk').textContent = source ? (mood === 'high' ? 'Potenziamento di oggi' : mood === 'low' ? 'Resilienza di oggi' : 'Saggezza di oggi') : 'Gesto di cura di oggi';
+  $('st').textContent = text;
+  $('sa').textContent = source || '';
+}
+
+function showIntentionReminder() {
+  const el = $('intentionReminder');
+  const last = state.intentions.at(-1);
+  if (!last) { el.classList.add('hidden'); return; }
+  const age = utc(iso()) - utc(last.date);
+  if (age >= 0 && age <= 864e5) {
+    el.classList.remove('hidden');
+    el.textContent = `Promemoria del tuo impegno: “${last.text}”`;
+  } else {
+    el.classList.add('hidden');
+  }
+}
+
+const DANGER_MS = 3 * 36e5;
+const inDanger = () => {
+  const t = state.temptation.slice(-2);
+  return t.length === 2 && t.every(x => x.level >= 4) && Date.now() - t[1].at < DANGER_MS;
+};
+
+function showAlert() {
+  const on = inDanger();
+  $('alert').classList.toggle('hidden', !on);
+  $('sos').classList.toggle('danger', on);
+  $('sos').textContent = on ? 'Pausa di 60 secondi – inizia ora' : 'SOS: ho bisogno di una pausa';
+  document.body.style.background = on ? '#0e0d0b' : '';
+  const last = state.temptation.at(-1);
+  $('tlast').textContent = last
+    ? `Ultimo valore: ${last.level}/5 (${fmt(last.date)})`
+    : '1 = tranquillo, 5 = molto alto';
+}
+
+function report() {
+  const from = utc(iso()) - 6 * 864e5;
+  const recent = x => {
+    const d = utc(x.date);
+    return !isNaN(d) && d >= from && x.date <= iso();
+  };
+  const low = state.energy.filter(x => recent(x) && x.level <= 4);
+  if (low.length < 3) return `Servono almeno 3 giorni con energia bassa (4 o meno) negli ultimi 7. Ora: ${low.length}.`;
+  const counts = {};
+  low.forEach(day => new Set(state.triggers.filter(t => t.date === day.date).map(t => t.name))
+    .forEach(n => counts[n] = (counts[n] || 0) + 1));
+  const max = Math.max(0, ...Object.values(counts));
+  if (!max) return 'Nei giorni di bassa energia non hai registrato trigger.';
+  const names = Object.keys(counts).filter(n => counts[n] === max).join(', ');
+  return `Negli ultimi 7 giorni, nel ${Math.round(max / low.length * 100)}% dei giorni di bassa energia (${max} su ${low.length}) compare: ${names}. È una coincidenza da osservare, non una causa dimostrata.`;
+}
+
+function checkStreakNote() {
+  const note = $('streakNote');
+  const yesterday = iso(new Date(Date.now() - 864e5));
+  if (state.start < yesterday && streak() === 0 && !state.energy.some(e => e.date === yesterday)) {
+    note.classList.remove('hidden');
+    note.textContent = 'Streak di ieri ancora aperto. Vuoi chiuderlo o lasciarlo così?';
+  } else {
+    note.classList.add('hidden');
+  }
+}
+
+function showResilienceIfNeeded() {
+  const el = $('resilience');
+  const yesterday = iso(new Date(Date.now() - 864e5));
+  const broken = state.start === iso() && state.energy.some(e => e.date < iso()) && !state.energy.some(e => e.date === yesterday);
+  if (broken && streak() === 0) {
+    el.classList.remove('hidden');
+    el.textContent = 'La streak si è interrotta. Non è la fine: è solo un dato. Il prossimo passo conta più del conteggio. Riparti da qui, con calma.';
+  } else {
+    el.classList.add('hidden');
+  }
+}
+
+const streak = () => {
+  const t = utc(iso()) - utc(state.start);
+  return isNaN(t) ? 0 : Math.max(0, Math.round(t / 864e5));
+};
+
+function render() {
+  shownDay = iso();
+  showSurprise();
+  showAlert();
+  checkStreakNote();
+  showResilienceIfNeeded();
+  showIntentionReminder();
+  showPrevention();
+  $('report').textContent = report();
+  $('days').textContent = streak();
+  $('since').textContent = (streak() === 1 ? 'giorno' : 'giorni') + ' di streak';
+  $('start').value = state.start;
+  $('start').max = iso();
+
+  const recentTriggers = state.triggers.slice(-MAX_LOG_ITEMS).reverse();
+  $('log').replaceChildren(...recentTriggers.map(t => {
+    const li = document.createElement('li');
+    li.textContent = `${fmt(t.date)}: ${t.name}`;
+    return li;
+  }));
+
+  const e = state.energy;
+  $('insight').textContent = e.length
+    ? `Energia media: ${(e.reduce((a, x) => a + x.level, 0) / e.length).toFixed(1)}/10`
+    : 'Registra l’energia per vedere il primo punto.';
+
+  if (!window.Chart) { $('insight').textContent += ' (Grafico non disponibile offline.)'; return; }
+  chart?.destroy();
+
+  const chartData = e.slice(-MAX_CHART_POINTS);
+  const highTemptationDays = new Set(
+    state.temptation.filter(t => t.level >= 4).map(t => t.date)
+  );
+
+  const temptationPoints = chartData.map(x => highTemptationDays.has(x.date) ? x.level : null);
+
+  chart = new Chart($('chart'), {
+    type: 'line',
+    data: {
+      labels: chartData.map(x => fmt(x.date).slice(0, 5)),
+      datasets: [
+        {
+          label: 'Energia',
+          data: chartData.map(x => x.level),
+          borderColor: '#8a9a73',
+          backgroundColor: '#8a9a73',
+          yAxisID: 'y',
+          tension: 0.3,
+          pointRadius: 3
+        },
+        {
+          label: 'Giorni',
+          data: chartData.map(x => x.streak),
+          borderColor: '#c28c6a',
+          backgroundColor: '#c28c6a',
+          yAxisID: 'y1',
+          tension: 0.3,
+          pointRadius: 2
+        },
+        {
+          label: 'Alta tentazione',
+          data: temptationPoints,
+          borderColor: 'transparent',
+          backgroundColor: '#c28c6a',
+          yAxisID: 'y',
+          pointRadius: 6,
+          pointStyle: 'rectRot',
+          showLine: false
+        }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      color: '#e6e1d3',
+      plugins: { legend: { labels: { color: '#e6e1d3' } } },
+      scales: {
+        x: { ticks: { color: '#a8a29e' } },
+        y: { min: 1, max: 10, ticks: { color: '#8a9a73' } },
+        y1: { position: 'right', beginAtZero: true, grid: { display: false }, ticks: { color: '#c28c6a', precision: 0 } }
+      }
+    }
+  });
+}
+
+/* ========== EVENT HANDLERS ========== */
+
+[1, 2, 3, 4, 5].forEach(level => {
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.textContent = level;
+  b.setAttribute('aria-label', `Tentazione ${level} su 5`);
+  b.onclick = () => {
+    state.temptation.push({ date: iso(), at: Date.now(), level });
+    save();
+    showAlert();
+  };
+  $('temptation').append(b);
+});
+
+[['Meditazione', 'Siediti e segui il respiro per 2 minuti.'],
+ ['Allenamento', 'Metti le scarpe e muoviti per 2 minuti.'],
+ ['Lettura', 'Apri il libro e leggi una sola pagina.'],
+ ['Riposo attivo', 'Esci e cammina per 2 minuti senza telefono.']].forEach(([name, first]) => {
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.textContent = name;
+  b.onclick = () => {
+    state.steps.push({ date: iso(), name, completed: false });
+    $('next').classList.add('hidden');
+    $('plan').textContent = `${name}: ${first}`;
+    $('stepDone').classList.remove('hidden');
+    $('doneFeedback').classList.add('hidden');
+    save();
+  };
+  $('options').append(b);
+});
+
+$('done').onclick = () => {
+  $('next').classList.remove('hidden');
+  $('plan').textContent = '';
+  $('stepDone').classList.add('hidden');
+  $('doneFeedback').classList.add('hidden');
+};
+
+$('stepDone').onclick = () => {
+  const last = state.steps.at(-1);
+  if (last) last.completed = true;
+  $('plan').textContent += ' — completato.';
+  $('stepDone').classList.add('hidden');
+  const fb = $('doneFeedback');
+  fb.textContent = 'Micro-gesto chiuso. L’energia resta tua.';
+  fb.classList.remove('hidden');
+  fb.classList.add('done-feedback');
+  setTimeout(() => fb.classList.add('hidden'), 2800);
+  save();
+};
+
+['Stress', 'Noia', 'Solitudine', 'Stanchezza', 'Social', 'Notte'].forEach(name => {
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.textContent = name;
+  b.onclick = () => {
+    state.triggers.push({ date: iso(), name });
+    save();
+    render();
+  };
+  $('triggers').append(b);
+});
+
+$('energy').oninput = e => $('ev').textContent = e.target.value;
+$('saveEnergy').onclick = () => {
+  state.energy = state.energy.filter(x => x.date !== iso());
+  state.energy.push({ date: iso(), level: +$('energy').value, streak: streak() });
+  $('msg').textContent = 'Energia registrata.';
+  save();
+  render();
+};
+
+$('start').onchange = e => {
+  if (!e.target.value || e.target.value > iso()) return render();
+  state.start = e.target.value;
+  save();
+  render();
+};
+
+$('reset').onclick = () => {
+  if (!armed) {
+    $('reset').textContent = 'Confermi?';
+    armed = setTimeout(() => { armed = null; $('reset').textContent = 'Ricomincia'; }, 4000);
+    return;
+  }
+  clearTimeout(armed);
+  armed = null;
+  $('reset').textContent = 'Ricomincia';
+  state.start = iso();
+  $('msg').textContent = 'Si riparte. I log restano. Il prossimo passo conta più del conteggio.';
+  $('resilience').classList.remove('hidden');
+  $('resilience').textContent = 'La streak si è interrotta. Non è la fine: è solo un dato. Riparti da qui, con calma.';
+  save();
+  render();
+};
+
+const protocols = [
+  { title: 'Protocollo fisico', text: 'Esegui 20 squat profondi, al tuo ritmo. Fermati se senti dolore.', secs: 60 },
+  { title: 'Respirazione', text: 'Box breathing: inspira, trattieni, espira, trattieni. 4 secondi ciascuno.', secs: 180, box: true },
+  { title: 'Protocollo mentale', text: 'Scrivi 3 motivi per cui vuoi restare forte.' }
+];
+
+function openProtocol() {
+  clearInterval(timer);
+  let i;
+  do { i = Math.floor(Math.random() * 3); } while (i === current);
+  current = i;
+  const p = protocols[i];
+  $('pt').textContent = p.title;
+  $('pa').textContent = p.text;
+  $('timerBox').classList.toggle('hidden', !p.secs);
+  $('reasons').classList.toggle('hidden', !!p.secs);
+  $('intentionBox').classList.add('hidden');
+  $('modal').classList.remove('hidden');
+  $('close').focus();
+  if (!p.secs) return;
+  const t0 = Date.now();
+  const tick = () => {
+    const done = Math.min(p.secs, Math.floor((Date.now() - t0) / 1000));
+    const left = p.secs - done;
+    $('time').textContent = `${Math.floor(left / 60)}:${pad(left % 60)}`;
+    $('bar').style.width = (done / p.secs * 100) + '%';
+    $('phase').textContent = !left ? 'Fatto. Ora definisci il prossimo passo.' : p.box ? ['Inspira', 'Trattieni', 'Espira', 'Trattieni'][Math.floor(done / 4) % 4] : '';
+    if (!left) {
+      clearInterval(timer);
+      document.body.classList.add('recovery');
+      setTimeout(() => document.body.classList.remove('recovery'), 4000);
+      $('intentionBox').classList.remove('hidden');
+      const lastInt = state.intentions.at(-1);
+      if (lastInt) $('intention').value = lastInt.text;
+      $('intention').focus();
+    }
+  };
+  tick();
+  timer = setInterval(tick, 250);
+}
+
+const close = () => {
+  clearInterval(timer);
+  $('modal').classList.add('hidden');
+  $('sos').focus();
+};
+
+$('sos').onclick = openProtocol;
+$('other').onclick = openProtocol;
+$('close').onclick = close;
+addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+$('saveReasons').onclick = () => {
+  const inputs = [...$('reasons').querySelectorAll('input')];
+  const list = inputs.map(x => x.value.trim()).filter(Boolean);
+  if (!list.length) return inputs[0].focus();
+  state.reasons.push({ date: iso(), list });
+  inputs.forEach(x => x.value = '');
+  save();
+  close();
+  $('msg').textContent = 'Motivi salvati.';
+};
+
+$('saveIntention').onclick = () => {
+  const text = $('intention').value.trim();
+  if (!text) {
+    $('intention').focus();
+    return;
+  }
+  state.intentions.push({ date: iso(), text });
+  save();
+  $('msg').textContent = 'Impegno salvato. Te lo ricorderò.';
+  close();
+  showIntentionReminder();
+};
+
+/* ========== BACKUP LIFE-LINE ========== */
+
+$('exportJSON').onclick = () => {
+  try {
+    const payload = {
+      _primalflow_backup: true,
+      exportedAt: new Date().toISOString(),
+      schemaVersion: SCHEMA_VERSION,
+      data: state
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `primalflow-backup-${iso()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    $('msg').textContent = 'Backup scaricato.';
+  } catch (e) {
+    $('msg').textContent = 'Impossibile generare il backup.';
+  }
+};
+
+$('importJSON').onchange = async (ev) => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    let incoming = parsed.data || parsed;
+    if (!incoming || typeof incoming !== 'object') throw new Error('Formato non valido');
+    state = sanityCheck(migrate(incoming));
+    save();
+    render();
+    $('msg').textContent = 'Backup importato con successo.';
+  } catch (e) {
+    $('msg').textContent = 'Importazione fallita: file non valido o corrotto.';
+  }
+  ev.target.value = '';
+};
+
+$('exportBtn').onclick = () => {
+  const area = $('printArea');
+  const lastReasons = state.reasons.slice(-3).reverse().map(r => `<li>${fmt(r.date)}: ${r.list.join(', ')}</li>`).join('');
+  const lastTriggers = state.triggers.slice(-10).reverse().map(t => `<li>${fmt(t.date)}: ${t.name}</li>`).join('');
+  area.innerHTML = `
+    <h1>PrimalFlow – Pattern Snapshot</h1>
+    <p><strong>Streak attuale:</strong> ${streak()} giorni (inizio: ${fmt(state.start)})</p>
+    <p><strong>Report di vulnerabilità:</strong><br>${report()}</p>
+    <h2>Ultimi trigger</h2>
+    <ul>${lastTriggers || '<li>Nessuno</li>'}</ul>
+    <h2>Motivi recenti</h2>
+    <ul>${lastReasons || '<li>Nessuno</li>'}</ul>
+    <p class="text-sm mt-8">Generato il ${fmt(iso())}. Dati locali.</p>
+  `;
+  window.print();
+};
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+loadState();
+render();
+setInterval(() => { if (iso() !== shownDay) render(); else showAlert(); }, 30000);
+</script>
+</body>
+</html>
