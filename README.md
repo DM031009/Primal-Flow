@@ -1,53 +1,73 @@
 # PrimalFlow
 
-> A calm, privacy-first tracker for semen retention practice, built around discipline and self-observation.
+**Strumento minimalista per la disciplina e l’osservazione di sé.**  
+Tracker locale per la continenza, la gestione degli impulsi e la costruzione di abitudini, progettato con principi di psicologia comportamentale.
 
-One HTML file. No account, no backend, no build step.
+Nessun account. Nessun server. Nessun tracking.  
+Tutto vive in un unico file `index.html` e i dati restano nel browser.
 
-## Philosophy
+---
 
-**Privacy first.** Your data stays in your browser’s `localStorage`; the app does not send it anywhere.
+## Caratteristiche
 
-**Observe, then act.** PrimalFlow helps you notice patterns and gives you something concrete to do, instead of relying on willpower alone.
+- **Streak giornaliero** con protezione soft e messaggio di resilienza in caso di interruzione
+- **SOS adattivo**: protocolli di interruzione (fisico, respirazione, mentale) che diventano più salienti nei momenti di alta tentazione
+- **Implementation Intentions**: dopo ogni protocollo SOS viene chiesto un impegno concreto per i prossimi 30 minuti, riproposto come promemoria
+- **Micro-gesti a 2 minuti** dopo il completamento di un compito (per ridurre la ricerca di dopamina)
+- **Log energia** (1-10) e **trigger** con correlazione automatica
+- **Early Warning System**: alert visivo dopo due registrazioni consecutive di alta tentazione
+- **Report di vulnerabilità** a 7 giorni
+- **Analisi predittiva**: avviso calmo quando un trigger è associato a calo di energia
+- **Smart Daily Surprise**: citazioni stoiche o gesti di cura contestualizzati allo stato recente (potenziamento / resilienza)
+- **Grafico biofeedback** (energia, streak e picchi di tentazione)
+- **Backup e ripristino** completo in JSON (export + import)
+- **Export pattern** stampabile
 
-**Calm by design.** Earth tones, few elements, and one small piece of content per day.
+## Filosofia
 
-## Features
+- **Calm by Design**: interfaccia silenziosa, colori naturali, nessun badge o gamification aggressiva
+- **Privacy First**: zero backend, dati solo in `localStorage`
+- **Friction ridotta**: micro-abitudini, framing a 2 minuti, interruzioni guidate
+- **Resilienza**: l’interruzione dello streak non è trattata come fallimento
 
-| Feature | What it does |
-|---|---|
-| **Day streak** | Counts the days since your chosen start date |
-| **Daily Surprise** | A Stoic quote or wellbeing tip that changes at midnight (15 in rotation) |
-| **SOS button** | One of three random protocols: squats (60 s), box breathing (3 min), or three written reasons |
-| **Temptation level** | A 1–5 rating; two consecutive ratings of 4 or 5 trigger a visual warning |
-| **Energy and trigger log** | Daily energy (1–10) and one-tap trigger recording |
-| **7-day report** | Shows which triggers coincide with low-energy days (needs at least 3) |
-| **Next step** | Suggests a small first action after you finish a task |
-| **Chart** | Plots energy and streak over time |
+## Come usarlo
 
-## Getting started
+1. Scarica o apri il file `index.html`
+2. Aprilo in qualsiasi browser moderno (Chrome, Firefox, Safari, Edge)
+3. I dati vengono salvati automaticamente nel browser
+4. Per trasferire i dati su un altro dispositivo usa **Scarica backup JSON** e poi **Importa backup JSON**
 
-1. Download `index.html`.
-2. Open it in a modern browser.
+> Consigliato: usa sempre lo stesso browser/profilo. Se svuoti la cache o usi la modalità privata i dati vanno persi (a meno di non aver fatto il backup).
 
-An internet connection is needed to load Tailwind CSS, Chart.js and Google Fonts.
+## Struttura tecnica
 
-### Publish with GitHub Pages
+- Singolo file HTML
+- Tailwind CSS (CDN)
+- Chart.js (CDN)
+- Vanilla JavaScript
+- Schema versionato (`primalflow-v3`) con migrazione automatica dalle versioni precedenti
+- Sanity check all’avvio
+- Gestione errori robusta su `localStorage`
 
-1. Upload `index.html` and `README.md` to a repository.
-2. Go to **Settings → Pages**.
-3. Choose **Deploy from a branch**, select `main` and `/ (root)`, then save.
+## Backup
 
-## Data and privacy
+Il file JSON esportato contiene:
+- Metadati di versione
+- Timestamp di esportazione
+- Tutti i dati (energia, trigger, tentazione, intenzioni, motivi, streak, ecc.)
 
-- Clearing browser data erases your history. There is no backup or export yet.
-- Third-party CDNs, and GitHub if you use Pages, can see that your device requested files.
-- Anyone who can use your browser profile can read your entries.
+Puoi aprirlo con qualsiasi editor di testo o reimportarlo nell’app.
 
-## Disclaimer
+## Limitazioni
 
-PrimalFlow is a personal habit tracker, not a medical tool. Evidence for physical benefits of semen retention is limited. The 7-day report shows coincidences, not causes. If urges or compulsive behaviour cause distress, or you have pain or other symptoms, talk to a health professional.
+- I dati sono legati al browser e al dispositivo (usa il backup per spostarli)
+- Non funziona offline se i CDN di Tailwind/Chart.js non sono già in cache (il core dell’app sì)
+- Nessuna sincronizzazione cloud (per scelta)
 
-## License
+## Licenza
 
-MIT. See the `LICENSE` file.
+Uso personale. Sei libero di modificarlo e adattarlo alle tue esigenze.
+
+---
+
+*PrimalFlow – Osserva. Interrompi. Riparti.*
