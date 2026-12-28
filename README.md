@@ -1,3 +1,4 @@
+
 # PrimalFlow
 
 A calm, minimalist tracker for semen retention practice, focused on self-discipline and self-observation. One HTML file, no account, no backend.
@@ -10,19 +11,19 @@ A calm, minimalist tracker for semen retention practice, focused on self-discipl
 
 ## Features
 
-- Day streak calculated from your start date
-- SOS button with three random protocols: 20 squats (60 s), box breathing (3 min), three written reasons
-- Daily energy log (1–10) and one-tap trigger log
-- Chart comparing energy and streak over time
-- Early warning after two consecutive temptation ratings of 4 or 5
-- 7-day report showing which triggers coincide with low-energy days
-- “Next step” prompt after finishing a task
+- **Day streak** calculated from your start date.
+- **SOS Button** with three random adaptive protocols: physical (squats), respiratory (box breathing), or mental (written reflection).
+- **Energy & Trigger Logging:** Daily energy tracking (1–10) and one-tap trigger recording.
+- **Early Warning System:** Visual alerts when consecutive high temptation levels are detected.
+- **7-Day Vulnerability Report:** Correlates triggers with low-energy days to identify biological patterns.
+- **"Next Step" Prompt:** Helps manage transitions after completing tasks to prevent dopamine seeking.
+- **Biofeedback Chart:** Visualizes the relationship between streak and energy levels over time.
 
 ## Usage
 
 Open `index.html` in a modern browser. An internet connection is needed to load the CDN assets.
 
-Clearing browser data erases your history.
+*Note: Clearing browser data erases your history.*
 
 ## Disclaimer
 
@@ -30,4 +31,4 @@ This is a personal habit tracker, not a medical tool. Evidence for physical bene
 
 ## License
 
-MIT (add a `LICENSE` file to the repository).
+This project is licensed under the MIT License.
